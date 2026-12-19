@@ -1,7 +1,7 @@
-
 from flask import Flask, jsonify, request
 
 from game_logic import create_board, check_winner, check_draw
+from ai import find_best_move
 
 app = Flask(__name__)
 
@@ -52,18 +52,25 @@ def make_move():
     if game["board"][position] is not None:
         return jsonify({"error": "This position is already occupied."}), 400
 
-    # Place the current player's symbol
-    game["board"][position] = game["current_player"]
+    # Human makes a move as X
+    game["board"][position] = "X"
 
-    # Check for winner or draw
     game["winner"] = check_winner(game["board"])
     game["is_draw"] = check_draw(game["board"])
 
-    # Switch player if the game is still running
+    # AI responds as O if the game is still running
     if not game["winner"] and not game["is_draw"]:
-        game["current_player"] = (
-            "O" if game["current_player"] == "X" else "X"
-        )
+        ai_move = find_best_move(game["board"])
+
+        if ai_move is not None:
+            game["board"][ai_move] = "O"
+
+        game["winner"] = check_winner(game["board"])
+        game["is_draw"] = check_draw(game["board"])
+
+    # Human plays next if the game is still running
+    if not game["winner"] and not game["is_draw"]:
+        game["current_player"] = "X"
 
     return jsonify(game)
 

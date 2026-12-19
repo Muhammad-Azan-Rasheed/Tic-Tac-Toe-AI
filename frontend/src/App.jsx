@@ -1,78 +1,128 @@
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import './App.css'
-
-const winningCombinations = [
-  [0, 1, 2],
-  [3, 4, 5],
-  [6, 7, 8],
-  [0, 3, 6],
-  [1, 4, 7],
-  [2, 5, 8],
-  [0, 4, 8],
-  [2, 4, 6],
-]
-
-function calculateWinner(board) {
-  for (const [a, b, c] of winningCombinations) {
-    if (board[a] && board[a] === board[b] && board[a] === board[c]) {
-      return board[a]
-    }
-  }
-
-  return null
-}
 
 function App() {
   const [board, setBoard] = useState(Array(9).fill(null))
-  const [xIsNext, setXIsNext] = useState(true)
+  const [winner, setWinner] = useState(null)
+  const [isDraw, setIsDraw] = useState(false)
 
   const [xScore, setXScore] = useState(0)
   const [oScore, setOScore] = useState(0)
   const [draws, setDraws] = useState(0)
-  
-  const winner = calculateWinner(board)
-  const isDraw = !winner && board.every((cell) => cell !== null)
 
-  function handleClick(index) {
-    if (board[index] || winner || isDraw) {
+  const [loading, setLoading] = useState(true)
+  const [aiThinking, setAiThinking] = useState(false)
+  const [error, setError] = useState('')
+
+  // Load the game state from Flask
+  async function loadGame() {
+    try {
+      const response = await fetch('/api/game')
+
+      if (!response.ok) {
+        throw new Error('Could not connect to the backend.')
+      }
+
+      const data = await response.json()
+
+      setBoard(data.board)
+      setWinner(data.winner)
+      setIsDraw(data.is_draw)
+      setError('')
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    loadGame()
+  }, [])
+
+  // Send the human's move to Flask
+  async function handleClick(index) {
+    if (board[index] || winner || isDraw || aiThinking || loading) {
       return
     }
 
-    const updatedBoard = [...board]
-    updatedBoard[index] = xIsNext ? 'X' : 'O'
+    setAiThinking(true)
+    setError('')
 
-    setBoard(updatedBoard)
+    try {
+      const response = await fetch('/api/game/move', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ position: index }),
+      })
 
-    const gameWinner = calculateWinner(updatedBoard)
-    const gameIsDraw = !gameWinner && updatedBoard.every(
-    (cell) => cell !== null
-    )
+      const data = await response.json()
 
-    if (gameWinner === 'X') {
-    setXScore((score) => score + 1)
-    } else if (gameWinner === 'O') {
-    setOScore((score) => score + 1)
-    } else if (gameIsDraw) {
-    setDraws((score) => score + 1)
+      if (!response.ok) {
+        throw new Error(data.error || 'Move could not be completed.')
+      }
+
+      setBoard(data.board)
+      setWinner(data.winner)
+      setIsDraw(data.is_draw)
+
+      if (data.winner === 'X') {
+        setXScore((score) => score + 1)
+      } else if (data.winner === 'O') {
+        setOScore((score) => score + 1)
+      } else if (data.is_draw) {
+        setDraws((score) => score + 1)
+      }
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setAiThinking(false)
     }
-
-    setXIsNext(!xIsNext)
   }
 
-  function handleRestart() {
-    setBoard(Array(9).fill(null))
-    setXIsNext(true)
+  // Restart the game through Flask
+  async function handleRestart() {
+    setAiThinking(true)
+    setError('')
+
+    try {
+      const response = await fetch('/api/game/reset', {
+        method: 'POST',
+      })
+
+      if (!response.ok) {
+        throw new Error('Could not restart the game.')
+      }
+
+      const data = await response.json()
+
+      setBoard(data.board)
+      setWinner(data.winner)
+      setIsDraw(data.is_draw)
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setAiThinking(false)
+    }
   }
 
   let gameStatus
 
-  if (winner) {
-    gameStatus = `Player ${winner} wins! 🎉`
+  if (loading) {
+    gameStatus = 'Loading game...'
+  } else if (winner) {
+    gameStatus = winner === 'X'
+      ? 'You win! 🎉'
+      : 'AI wins! 🤖'
   } else if (isDraw) {
     gameStatus = "It's a draw!"
+  } else if (aiThinking) {
+    gameStatus = 'AI is thinking... 🤖'
   } else {
-    gameStatus = `Player ${xIsNext ? 'X' : 'O'}'s turn`
+    gameStatus = "Your turn (X)"
   }
 
   return (
@@ -87,34 +137,39 @@ function App() {
         <div className="game-info">
           <div className="player">
             <span className="player-symbol x-symbol">X</span>
-            <span>Player X</span>
+            <span>You</span>
           </div>
 
           <div className="player">
             <span className="player-symbol o-symbol">O</span>
-            <span>Player O</span>
+            <span>AI</span>
           </div>
         </div>
 
         <div className="game-status">
           {gameStatus}
         </div>
+
+        {error && (
+          <p className="error-message">{error}</p>
+        )}
+
         <div className="scoreboard">
           <div className="score-item">
-          <span>Player X</span>
-          <strong>{xScore}</strong>
+            <span>You (X)</span>
+            <strong>{xScore}</strong>
           </div>
 
-        <div className="score-item">
-          <span>Draws</span>
-          <strong>{draws}</strong>
-        </div>
+          <div className="score-item">
+            <span>Draws</span>
+            <strong>{draws}</strong>
+          </div>
 
-        <div className="score-item">
-        <span>Player O</span>
-        <strong>{oScore}</strong>
+          <div className="score-item">
+            <span>AI (O)</span>
+            <strong>{oScore}</strong>
+          </div>
         </div>
-      </div>
 
         <div className="game-board">
           {board.map((cell, index) => (
@@ -124,7 +179,10 @@ function App() {
                 cell === 'O' ? 'o-cell' : ''
               }`}
               onClick={() => handleClick(index)}
-              disabled={Boolean(cell) || Boolean(winner) || isDraw}
+              disabled={
+                Boolean(cell) || Boolean(winner) ||
+                isDraw || aiThinking || loading
+              }
               aria-label={`Cell ${index + 1}${cell ? `, ${cell}` : ', empty'}`}
             >
               {cell}
@@ -132,7 +190,11 @@ function App() {
           ))}
         </div>
 
-        <button className="restart-button" onClick={handleRestart}>
+        <button
+          className="restart-button"
+          onClick={handleRestart}
+          disabled={aiThinking}
+        >
           ↻ New Game
         </button>
       </section>
