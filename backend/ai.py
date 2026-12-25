@@ -1,4 +1,6 @@
 
+import random
+
 from game_logic import check_winner, check_draw
 
 # Player symbols
@@ -7,7 +9,6 @@ HUMAN_PLAYER = "X"
 
 
 def minimax(board, is_maximizing):
-    # Check whether the game has ended
     winner = check_winner(board)
 
     if winner == AI_PLAYER:
@@ -19,32 +20,26 @@ def minimax(board, is_maximizing):
     if check_draw(board):
         return 0
 
-    # AI's turn: maximize the score
     if is_maximizing:
         best_score = float("-inf")
 
         for i in range(9):
             if board[i] is None:
                 board[i] = AI_PLAYER
-
                 score = minimax(board, False)
-
                 board[i] = None
 
                 best_score = max(best_score, score)
 
         return best_score
 
-    # Human's turn: minimize the score
     else:
         best_score = float("inf")
 
         for i in range(9):
             if board[i] is None:
                 board[i] = HUMAN_PLAYER
-
                 score = minimax(board, True)
-
                 board[i] = None
 
                 best_score = min(best_score, score)
@@ -59,9 +54,7 @@ def find_best_move(board):
     for i in range(9):
         if board[i] is None:
             board[i] = AI_PLAYER
-
             score = minimax(board, False)
-
             board[i] = None
 
             if score > best_score:
@@ -69,3 +62,26 @@ def find_best_move(board):
                 best_move = i
 
     return best_move
+
+
+def get_ai_move(board, difficulty):
+    available_moves = [
+        i for i in range(9) if board[i] is None
+    ]
+
+    if not available_moves:
+        return None
+
+    if difficulty == "easy":
+        return random.choice(available_moves)
+
+    if difficulty == "medium":
+        if random.random() < 0.5:
+            return find_best_move(board)
+
+        return random.choice(available_moves)
+
+    if difficulty == "hard":
+        return find_best_move(board)
+
+    raise ValueError("Invalid difficulty level.")

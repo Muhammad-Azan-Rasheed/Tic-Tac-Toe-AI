@@ -1,17 +1,10 @@
+
 from flask import Flask, jsonify, request
 
-from game_logic import create_board, check_winner, check_draw
-from ai import find_best_move
+from game_logic import check_winner, check_draw
+from ai import get_ai_move
 
 app = Flask(__name__)
-
-# Current game state
-game = {
-    "board": create_board(),
-    "current_player": "X",
-    "winner": None,
-    "is_draw": False
-}
 
 
 @app.route("/")
@@ -27,64 +20,73 @@ def health():
     return jsonify({"status": "healthy"})
 
 
-@app.route("/api/game", methods=["GET"])
-def get_game():
-    return jsonify(game)
-
-
-@app.route("/api/game/move", methods=["POST"])
-def make_move():
+@app.route("/api/ai/move", methods=["POST"])
+def ai_move():
     data = request.get_json(silent=True)
 
     if not isinstance(data, dict):
-        return jsonify({"error": "Please send valid JSON."}), 400
-
-    position = data.get("position")
-
-    if type(position) is not int or not 0 <= position <= 8:
         return jsonify({
-            "error": "Position must be an integer between 0 and 8."
+            "error": "Please send valid JSON."
         }), 400
 
-    if game["winner"] or game["is_draw"]:
-        return jsonify({"error": "The game is already over."}), 400
+    board = data.get("board")
+    difficulty = data.get("difficulty")
 
-    if game["board"][position] is not None:
-        return jsonify({"error": "This position is already occupied."}), 400
+    # Validate board
+    if not isinstance(board, list) or len(board) != 9:
+        return jsonify({
+            "error": "Board must contain exactly 9 cells."
+        }), 400
 
-    # Human makes a move as X
-    game["board"][position] = "X"
+    if any(cell not in (None, "X", "O") for cell in board):
+        return jsonify({
+            "error": "Board contains invalid cell values."
+        }), 400
 
-    game["winner"] = check_winner(game["board"])
-    game["is_draw"] = check_draw(game["board"])
+    # Validate difficulty
+    if difficulty not in ("easy", "medium", "hard"):
+        return jsonify({
+            "error": "Difficulty must be easy, medium, or hard."
+        }), 400
 
-    # AI responds as O if the game is still running
-    if not game["winner"] and not game["is_draw"]:
-        ai_move = find_best_move(game["board"])
+    # Validate turn order
+    x_count = board.count("X")
+    o_count = board.count("O")
 
-        if ai_move is not None:
-            game["board"][ai_move] = "O"
+    if x_count != o_count + 1:
+        return jsonify({
+            "error": "Invalid board: it is not the AI's turn."
+        }), 400
 
-        game["winner"] = check_winner(game["board"])
-        game["is_draw"] = check_draw(game["board"])
+    # Check whether the game has already ended
+    if check_winner(board) or check_draw(board):
+        return jsonify({
+            "error": "The game is already over."
+        }), 400
 
-    # Human plays next if the game is still running
-    if not game["winner"] and not game["is_draw"]:
-        game["current_player"] = "X"
+    if check_winner(board) == "O":
+        return jsonify({
+            "error": "The AI has already won."
+        }), 400
 
-    return jsonify(game)
+    # Calculate AI move
+    move = get_ai_move(board, difficulty)
 
+    if move is None:
+        return jsonify({
+            "error": "No available moves."
+        }), 400
 
-@app.route("/api/game/reset", methods=["POST"])
-def reset_game():
-    game["board"] = create_board()
-    game["current_player"] = "X"
-    game["winner"] = None
-    game["is_draw"] = False
+    # Return the updated board
+    updated_board = board.copy()
+    updated_board[move] = "O"
 
     return jsonify({
-        "message": "New game started.",
-        **game
+        "board": updated_board,
+        "move": move,
+        "winner": check_winner(updated_board),
+        "is_draw": check_draw(updated_board),
+        "difficulty": difficulty
     })
 
 
