@@ -1,4 +1,3 @@
-
 import { useEffect, useState } from 'react'
 import './App.css'
 
@@ -109,20 +108,20 @@ function App() {
     }
   }
 
-  let gameStatus
+    let gameStatus
 
   if (loading) {
-    gameStatus = 'Loading game...'
+    gameStatus = 'Preparing your game...'
   } else if (winner) {
     gameStatus = winner === 'X'
-      ? 'You win! 🎉'
-      : 'AI wins! 🤖'
+      ? 'Victory! You defeated the AI! 🎉'
+      : 'AI wins this round! 🤖'
   } else if (isDraw) {
-    gameStatus = "It's a draw!"
+    gameStatus = "It's a tie! Well played! 🤝"
   } else if (aiThinking) {
-    gameStatus = 'AI is thinking... 🤖'
+    gameStatus = 'AI is thinking... Make your next strategy! 🤖'
   } else {
-    gameStatus = "Your turn (X)"
+    gameStatus = 'Your turn! Make your move (X) ✨'
   }
 
   return (
@@ -146,12 +145,14 @@ function App() {
           </div>
         </div>
 
-        <div className="game-status">
+        <div className={`game-status ${winner ? 'winner-status' : isDraw ? 'draw-status' : aiThinking ? 'thinking-status' : ''}`}>
           {gameStatus}
         </div>
 
         {error && (
-          <p className="error-message">{error}</p>
+        <p className="error-message" role="alert">
+        ⚠️ {error}
+        </p>
         )}
 
         <div className="scoreboard">
