@@ -1,11 +1,24 @@
-
+import os
+from flask_cors import CORS
 from flask import Flask, jsonify, request
 
 from game_logic import check_winner, check_draw
 from ai import get_ai_move
 
 app = Flask(__name__)
+allowed_origins = [
+    "http://localhost:5173",
+    "http://127.0.0.1:5173",
+]
 
+frontend_url = os.getenv("FRONTEND_URL")
+
+if frontend_url:
+    allowed_origins.append(frontend_url.rstrip("/"))
+
+CORS(app, resources={
+    r"/api/*": {"origins": allowed_origins}
+})
 
 @app.route("/")
 def home():

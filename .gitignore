@@ -21,3 +21,7 @@ dist/
 # Operating system
 .DS_Store
 Thumbs.db
+
+# Python environment and test files
+.env.*
+.pytest_cache/

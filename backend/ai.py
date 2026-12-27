@@ -8,14 +8,14 @@ AI_PLAYER = "O"
 HUMAN_PLAYER = "X"
 
 
-def minimax(board, is_maximizing):
+def minimax(board, is_maximizing, depth=0):
     winner = check_winner(board)
 
     if winner == AI_PLAYER:
-        return 1
+        return 10 - depth
 
     if winner == HUMAN_PLAYER:
-        return -1
+        return depth - 10
 
     if check_draw(board):
         return 0
@@ -26,7 +26,7 @@ def minimax(board, is_maximizing):
         for i in range(9):
             if board[i] is None:
                 board[i] = AI_PLAYER
-                score = minimax(board, False)
+                score = minimax(board, False, depth + 1)
                 board[i] = None
 
                 best_score = max(best_score, score)
@@ -39,7 +39,7 @@ def minimax(board, is_maximizing):
         for i in range(9):
             if board[i] is None:
                 board[i] = HUMAN_PLAYER
-                score = minimax(board, True)
+                score = minimax(board, True, depth + 1)
                 board[i] = None
 
                 best_score = min(best_score, score)
@@ -54,7 +54,7 @@ def find_best_move(board):
     for i in range(9):
         if board[i] is None:
             board[i] = AI_PLAYER
-            score = minimax(board, False)
+            score = minimax(board, False, 1)
             board[i] = None
 
             if score > best_score:
