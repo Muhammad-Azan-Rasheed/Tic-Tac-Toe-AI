@@ -164,7 +164,7 @@ function App() {
     setAiThinking(true)
 
     try {
-      const response = await fetch('/api/ai/move', {
+      const response = await fetch('https://muhammadazanrasheed.pythonanywhere.com/api/ai/move', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
